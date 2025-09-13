@@ -1,0 +1,189 @@
+< !doctype html >
+    <html lang="en">
+        <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <title>MRDBTU Smart Campus Assistant (Demo)</title>
+            <style>
+                :root{--bg:#0f1724;--card:#0b1220;--accent:#0ea5a3;--muted:#94a3b8;--glass:rgba(255,255,255,0.03)}
+                html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial}
+                body{background:linear-gradient(180deg,#07102a 0%, #07192f 100%);color:#e6eef8;display:flex;align-items:center;justify-content:center;padding:28px}
+                .app{width:960px;max-width:98%;height:720px;background:var(--card);border-radius:14px;box-shadow:0 10px 30px rgba(2,6,23,0.7);display:grid;grid-template-columns:360px 1fr;overflow:hidden}
+                .left{padding:18px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-right:1px solid rgba(255,255,255,0.03);}
+                .logo{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+                .logo .mark{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#06b6d4);display:flex;align-items:center;justify-content:center;font-weight:700}
+                h1{font - size:18px;margin:0}
+                p.lead{margin:6px 0 18px;color:var(--muted);font-size:13px}
+                .shortcut{display:flex;flex-direction:column;gap:8px}
+                .chip{background:var(--glass);padding:8px 10px;border-radius:8px;font-size:13px;color:var(--muted);cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+                .main{display:flex;flex-direction:column;height:100%}
+                .messages{flex:1;padding:18px;overflow:auto;background:linear-gradient(180deg,transparent,rgba(0,0,0,0.08))}
+                .msg{max - width:75%;margin-bottom:12px;padding:12px 14px;border-radius:12px;line-height:1.35}
+                .msg.user{margin - left:auto;background:linear-gradient(180deg,#035c57,#08706b);box-shadow:0 6px 18px rgba(3,92,87,0.12)}
+                .msg.bot{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.02)}
+                .compose{display:flex;padding:12px;border-top:1px solid rgba(255,255,255,0.02);gap:8px}
+                .compose input{flex:1;padding:12px;border-radius:10px;background:transparent;border:1px dashed rgba(255,255,255,0.03);color:inherit}
+                .btn{background:var(--accent);border:none;padding:10px 14px;border-radius:10px;color:#022;cursor:pointer;font-weight:600}
+                .small{font - size:12px;color:var(--muted)}
+                .kb{margin - top:12px;font-size:13px;color:var(--muted)}
+                .meta{margin - top:18px;font-size:13px;color:var(--muted)}
+                /* responsive */
+                @media (max-width:860px){.app{grid - template - columns:1fr} .left{display:none}}
+            </style>
+        </head>
+        <body>
+            <div class="app" role="application" aria-label="MRDBTU Smart Campus Assistant demo">
+                <div class="left" id="left">
+                    <div class="logo">
+                        <div class="mark">MR</div>
+                        <div>
+                            <h1>Malla Reddy Smart Campus</h1>
+                            <p class="lead">Demo assistant for MRDBTU — schedules, facilities, dining, library & admin help.</p>
+                        </div>
+                    </div>
+
+                    <div class="shortcut">
+                        <div class="chip" onclick="quick('Today\'s CSE timetable')">Today's CSE timetable</div>
+                        <div class="chip" onclick="quick('Library opening hours')">Library opening hours</div>
+                        <div class="chip" onclick="quick('How to apply for provisional certificate')">Apply for provisional certificate</div>
+                        <div class="chip" onclick="quick('What\'s for lunch at cafeteria A')">What's for lunch (Cafeteria A)</div>
+                    </div>
+
+                    <div class="meta">
+                        <div class="small">Demo database: MRDBTU (mock). This single-file app is fully client-side.</div>
+                        <div class="kb">Tip: Try natural-language queries (e.g. "show me next bus to main gate").</div>
+                    </div>
+                </div>
+
+                <main class="main">
+                    <div id="messages" class="messages" role="log" aria-live="polite"></div>
+
+                    <form id="compose" class="compose" onsubmit="return sendMessage();">
+                        <input id="input" placeholder="Ask MRDBTU assistant... e.g. 'Exam schedule for B.Tech 3rd year'" autocomplete="off" />
+                        <button class="btn" type="submit">Send</button>
+                    </form>
+                </main>
+            </div>
+
+            <script>
+    // --- Mock campus database (replaceable by API) ---
+                const CAMPUS = {
+                    name: 'Malla Reddy Deemed to be University (MRDBTU)',
+                departments: {
+                    'CSE': {contact:'+91-40-xxx-xxxx', hod:'Dr. A. Reddy', rooms:['CSE-101','CSE-102']},
+                'ECE': {contact:'+91-40-yyy-yyyy', hod:'Dr. S. Kumar', rooms:['ECE-201','ECE-202']}
+      },
+                timetables: {
+                    'CSE|2025-09-15': [
+                {time:'09:00',course:'Data Structures',room:'CSE-101',faculty:'Dr. A. Reddy'},
+                {time:'11:00',course:'OS',room:'CSE-102',faculty:'Prof. N. Sharma'}
+                ]
+      },
+                dining: {
+                    'Cafeteria A': {hours:'08:00 - 20:00',today:['Idli','Sambar','Veg Biryani','Fruit']},
+                'Cafeteria B': {hours:'10:00 - 18:00',today:['Dosa','Chole Bhature','Lassi']}
+      },
+                library: {hours:'08:00 - 22:00 (Mon-Sat)',contact:'+91-40-5555-555',services:['Book lending','Digital resources','Research help']},
+                admin: {
+                    provisionalCertificate: {process:'Apply at exam cell with copy of marksheet and fee receipt. Processing time: 7-10 working days.'},
+                idCard: {process:'Visit admin office with passport photo. Card issued within 2 working days.'}
+      },
+                transport: {shuttle:'Every 30 mins from 8:00 - 18:00',stops:['Main Gate','Hostel Block A','Tech Park']}
+    };
+
+                // --- Simple utilities ---
+                const messagesEl = document.getElementById('messages');
+                const inputEl = document.getElementById('input');
+
+                function appendMessage(text, who='bot'){
+      const m = document.createElement('div'); m.className='msg '+(who==='user'? 'user':'bot');
+                m.textContent = text; messagesEl.appendChild(m); messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+                // Pre-load greeting
+                appendMessage(`Hello! I'm the MRDBTU Smart Campus Assistant. Ask me about schedules, dining, library, facilities, or admin procedures.`);
+
+                function quick(q){inputEl.value = q; sendMessage(); }
+
+                // Simple NLP-ish matcher (rule-based) to answer queries using the CAMPUS mock DB
+                function answerQuery(q){
+                    q = q.trim().toLowerCase();
+
+                // direct keys
+                if(/library|lib hours|opening hours/.test(q)){
+        return `Library hours: ${CAMPUS.library.hours}. Contact: ${CAMPUS.library.contact}. Services: ${CAMPUS.library.services.join(', ')}.`;
+      }
+                if(/cafeteria|lunch|dinner|breakfast|what's for/.test(q)){
+        // find cafeteria name if present
+        const cafe = Object.keys(CAMPUS.dining).find(c => q.includes(c.toLowerCase()) || q.includes('cafeteria')) || 'Cafeteria A';
+                return `${cafe} (${CAMPUS.dining[cafe].hours}) - Today's menu: ${CAMPUS.dining[cafe].today.join(', ')}.`;
+      }
+                if(/provisional certificate|apply for provisional|provisional/.test(q)){
+        return `Provisional certificate process: ${CAMPUS.admin.provisionalCertificate.process}`;
+      }
+                if(/timetable|time table|exam schedule|exam timetable|schedule/.test(q)){
+        // try to detect dept and date
+        const deptMatch = q.match(/cse|ece|mech|civil|cse/i);
+                const dateMatch = q.match(/\b(\d{4}-\d{2}-\d{2})\b/);
+                const dept = deptMatch? deptMatch[0].toUpperCase() : 'CSE';
+                const date = dateMatch? dateMatch[1] : (new Date()).toISOString().slice(0,10);
+                const key = `${dept}|${date}`;
+                if(CAMPUS.timetables[key]){
+          const rows = CAMPUS.timetables[key].map(x => `${x.time} - ${x.course} (${x.room}) by ${x.faculty}`).join('\n');
+                return `Timetable for ${dept} on ${date}:\n${rows}`;
+        }
+                return `I don't have a timetable for ${dept} on ${date} in the demo dataset. Try asking for a different date or department, or add a date in YYYY-MM-DD format.`;
+      }
+                if(/transport|bus|shuttle/.test(q)){
+        return `Shuttle info: ${CAMPUS.transport.shuttle}. Stops: ${CAMPUS.transport.stops.join(', ')}.`;
+      }
+                if(/contact|phone|email/.test(q)){
+        // attempt department contact
+        const deptMatch = q.match(/cse|ece|computer|electronics/);
+                if(deptMatch){ const d = deptMatch[0].toUpperCase().replace('COMPUTER','CSE').replace('ELECTRONICS','ECE');
+                const info = CAMPUS.departments[d]; if(info) return `${d} HOD: ${info.hod}. Contact: ${info.contact}. Rooms: ${info.rooms.join(', ')}.`;
+        }
+                // fallback
+                return `General contacts: Library ${CAMPUS.library.contact}. For department contacts ask e.g. 'Contact CSE department'`;
+      }
+
+                // Fallback: try to answer generically with campus summary
+                if(q.length < 4) return `Please type a slightly longer question so I can help.`;
+                return `I can help with: schedules, facilities, dining menus, library hours/services, and administrative procedures (e.g. certificates, ID cards). Try: "Library opening hours" or "CSE timetable 2025-09-15".`;
+    }
+
+                // Main send flow
+                function sendMessage(){
+      const text = inputEl.value.trim(); if(!text) return false;
+                appendMessage(text,'user');
+                inputEl.value='';
+
+                // simulate processing
+                appendMessage('Typing...','bot');
+      setTimeout(()=>{
+        // remove the 'Typing...' placeholder (last bot message)
+        const botMsgs = Array.from(document.querySelectorAll('.msg.bot'));
+                const last = botMsgs[botMsgs.length-1]; if(last && last.textContent==='Typing...') last.remove();
+
+                const answer = answerQuery(text);
+        // support basic line breaks
+        answer.split('\n').forEach((line,i)=> appendMessage(line,'bot'));
+      }, 600);
+
+                return false; // prevent form submit
+    }
+
+    // Allow pressing ArrowUp to edit last message (simple UX)
+    window.addEventListener('keydown', (e)=>{
+      if(e.key==='ArrowUp'){
+        // find last user msg
+        const msgs = Array.from(document.querySelectorAll('.msg.user'));
+                if(msgs.length){inputEl.value = msgs[msgs.length - 1].textContent; inputEl.focus(); }
+      }
+    });
+
+                // Expose CAMPUS for devs in console
+                window.MRDBTU_DEMO = {CAMPUS};
+            </script>
+        </body>
+    </html>
